@@ -157,7 +157,8 @@
   /* ---------- Treatments: search + category filter ---------- */
   var grid = $("#svcGrid");
   if (grid) {
-    var cards = $$(".svc-card", grid);
+    var cards = $$(".svc-card[data-cat]", grid);
+    var helpCard = $("#svcHelp");
     var chips = $$(".chip[data-filter]");
     var search = $("#svcSearch");
     var count = $("#svcCount");
@@ -176,6 +177,7 @@
       });
       if (count) count.textContent = shown;
       if (empty) empty.hidden = shown > 0;
+      if (helpCard) helpCard.hidden = shown === 0;
     };
 
     var setCat = function (cat) {
@@ -225,7 +227,89 @@
     highlight();
   }
 
-  /* ---------- Appointment form → WhatsApp / email ---------- */
+  /* ---------- Treatment image switcher (e.g. Allergy / Asthma) ---------- */
+  $$("[data-gallery]").forEach(function (gallery) {
+    var slides = $$(".svc-card__img", gallery);
+    var tabs = $$(".svc-card__tabs button", gallery);
+    tabs.forEach(function (tab) {
+      tab.addEventListener("click", function () {
+        var n = parseInt(tab.getAttribute("data-slide"), 10);
+        slides.forEach(function (s, i) {
+          var on = i === n;
+          s.classList.toggle("is-active", on);
+          if (on) { s.removeAttribute("tabindex"); s.removeAttribute("aria-hidden"); }
+          else { s.setAttribute("tabindex", "-1"); s.setAttribute("aria-hidden", "true"); }
+        });
+        tabs.forEach(function (t, i) {
+          t.classList.toggle("is-active", i === n);
+          t.setAttribute("aria-pressed", String(i === n));
+        });
+      });
+    });
+  });
+
+  /* ---------- Image lightbox ---------- */
+  var lbLinks = $$("a[data-lightbox]");
+  if (lbLinks.length && typeof HTMLDialogElement === "function") {
+    var lb = document.createElement("dialog");
+    lb.className = "lightbox";
+    lb.setAttribute("aria-label", "Image viewer");
+    lb.innerHTML =
+      '<figure class="lightbox__figure"><img class="lightbox__img" alt=""><figcaption class="lightbox__cap"></figcaption></figure>' +
+      '<button type="button" class="lightbox__btn lightbox__close" aria-label="Close"><i class="ph ph-x"></i></button>' +
+      '<button type="button" class="lightbox__btn lightbox__prev" aria-label="Previous image"><i class="ph ph-caret-left"></i></button>' +
+      '<button type="button" class="lightbox__btn lightbox__next" aria-label="Next image"><i class="ph ph-caret-right"></i></button>';
+    document.body.appendChild(lb);
+    var lbImg = $(".lightbox__img", lb);
+    var lbCap = $(".lightbox__cap", lb);
+    var lbPrev = $(".lightbox__prev", lb);
+    var lbNext = $(".lightbox__next", lb);
+    var group = [];
+    var current = 0;
+
+    var show = function (i) {
+      current = (i + group.length) % group.length;
+      var link = group[current];
+      var thumb = $("img", link);
+      lbImg.src = link.getAttribute("href");
+      lbImg.alt = thumb ? thumb.alt : "";
+      lbCap.textContent = link.getAttribute("data-caption") || "";
+      lbPrev.hidden = lbNext.hidden = group.length < 2;
+    };
+
+    lbLinks.forEach(function (link) {
+      link.addEventListener("click", function (e) {
+        e.preventDefault();
+        var name = link.getAttribute("data-lightbox");
+        group = lbLinks.filter(function (l) { return l.getAttribute("data-lightbox") === name; });
+        show(group.indexOf(link));
+        lb.showModal();
+        document.body.classList.add("no-scroll");
+      });
+    });
+
+    var unlock = function () { document.body.classList.remove("no-scroll"); };
+    var closeLb = function () {
+      if (lb.open) lb.close();
+      unlock();
+    };
+
+    lbPrev.addEventListener("click", function () { show(current - 1); });
+    lbNext.addEventListener("click", function () { show(current + 1); });
+    $(".lightbox__close", lb).addEventListener("click", closeLb);
+    // Click on the dark backdrop (outside the image) closes the viewer
+    lb.addEventListener("click", function (e) { if (e.target === lb) closeLb(); });
+    lb.addEventListener("keydown", function (e) {
+      if (group.length < 2) return;
+      if (e.key === "ArrowLeft") show(current - 1);
+      if (e.key === "ArrowRight") show(current + 1);
+    });
+    // Escape key closes the dialog natively
+    lb.addEventListener("cancel", unlock);
+    lb.addEventListener("close", unlock);
+  }
+
+  /* ---------- Appointment form → WhatsApp ---------- */
   var form = $("#appointmentForm");
   if (form) {
     var success = $("#formSuccess");
